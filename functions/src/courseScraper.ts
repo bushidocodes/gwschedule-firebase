@@ -1,4 +1,5 @@
 import { JSDOM } from "jsdom";
+import { currentTermId } from "./term.js";
 
 export interface ScheduledMeeting {
   location: string;
@@ -106,7 +107,7 @@ function cellText(
 
 export async function scrapeSections(
   campId = "1",
-  termId = "202101",
+  termId = currentTermId(),
   subjId = "CSCI",
 ): Promise<Section[]> {
   const url = `${SCHEDULE_URL}?campId=${campId}&termId=${termId}&subjId=${subjId}`;

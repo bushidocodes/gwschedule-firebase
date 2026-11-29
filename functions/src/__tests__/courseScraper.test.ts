@@ -218,6 +218,15 @@ describe("scrapeSections (against saved GW fixture)", () => {
     );
   });
 
+  it("defaults an omitted term to the current term, not Spring 2021", async () => {
+    const { currentTermId } = await import("../index.js");
+    await scrapeSections();
+    expect(fetchSpy).toHaveBeenCalledWith(
+      `https://my.gwu.edu/mod/pws/print.cfm?campId=1&termId=${currentTermId()}&subjId=CSCI`,
+      { signal: expect.any(AbortSignal) },
+    );
+  });
+
   it("aborts a hung GW response after 30 seconds", async () => {
     const timeout = vi.spyOn(AbortSignal, "timeout");
     try {
