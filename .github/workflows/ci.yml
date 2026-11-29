@@ -24,6 +24,10 @@ jobs:
 
       - run: npm ci
 
+      - run: node -e "require('uuid')"
+      - run: node -e "require('firebase-admin')"
+      - run: npx firebase --version
+
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test

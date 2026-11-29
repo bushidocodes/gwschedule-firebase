@@ -37,9 +37,6 @@
     "fast-uri": "3.1.9",
     "glob": "14.0.6",
     "hono": "4.13.21",
-    "test-exclude": {
-      "glob": "7.2.3"
-    },
     "ts-deepmerge": "8.0.0",
     "@opentelemetry/core": "2.8.0"
   },
@@ -47,7 +44,6 @@
     "@biomejs/biome": "^2.5.3",
     "@types/jsdom": "^21.1.7",
     "@types/node": "^22.10.2",
-    "firebase-functions-test": "^3.3.0",
     "firebase-tools": "^15.37.0",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",

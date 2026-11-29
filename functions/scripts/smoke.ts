@@ -4,12 +4,23 @@
  *
  *   npm run smoke
  *   npm run smoke -- 1 202101 CSCI
+ *
+ * With no args, scrapes CSCI on the main campus for the current term.
  */
-import { scrapeSections } from "../src/courseScraper";
+import { pathToFileURL } from "node:url";
+import { scrapeSections } from "../src/courseScraper.js";
+import { currentTermId } from "../src/term.js";
+
+export function resolveSmokeArgs(
+  argv: readonly string[],
+  now: Date = new Date(),
+): { campId: string; termId: string; subjId: string } {
+  const [campId = "1", termId = currentTermId(now), subjId = "CSCI"] = argv;
+  return { campId, termId, subjId };
+}
 
 async function main() {
-  const [campId = "1", termId = "202101", subjId = "CSCI"] =
-    process.argv.slice(2);
+  const { campId, termId, subjId } = resolveSmokeArgs(process.argv.slice(2));
 
   console.log(`Scraping campId=${campId} termId=${termId} subjId=${subjId}...`);
   const start = Date.now();
@@ -41,7 +52,10 @@ async function main() {
   console.log(JSON.stringify(sections.slice(0, 3), null, 2));
 }
 
-main().catch((err) => {
-  console.error("Smoke test failed:", err);
-  process.exit(1);
-});
+const entry = process.argv[1];
+if (entry != null && import.meta.url === pathToFileURL(entry).href) {
+  main().catch((err) => {
+    console.error("Smoke test failed:", err);
+    process.exit(1);
+  });
+}
