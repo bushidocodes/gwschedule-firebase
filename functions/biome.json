@@ -13,6 +13,7 @@
       "biome.json",
       "package.json",
       "tsconfig.json",
+      "tsconfig.build.json",
       "!!lib",
       "!!**/*.html"
     ]
