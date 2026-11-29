@@ -214,7 +214,24 @@ describe("scrapeSections (against saved GW fixture)", () => {
     await scrapeSections("3", "202503", "MAE");
     expect(fetchSpy).toHaveBeenCalledWith(
       "https://my.gwu.edu/mod/pws/print.cfm?campId=3&termId=202503&subjId=MAE",
+      { signal: expect.any(AbortSignal) },
     );
+  });
+
+  it("aborts a hung GW response after 30 seconds", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    try {
+      await scrapeSections("1", "202101", "CSCI");
+      expect(timeout).toHaveBeenCalledWith(30_000);
+      const signal = timeout.mock.results[0]?.value;
+      expect(signal).toBeInstanceOf(AbortSignal);
+      expect(fetchSpy).toHaveBeenCalledWith(
+        "https://my.gwu.edu/mod/pws/print.cfm?campId=1&termId=202101&subjId=CSCI",
+        { signal },
+      );
+    } finally {
+      timeout.mockRestore();
+    }
   });
 
   it("produces well-formed Section objects", async () => {
