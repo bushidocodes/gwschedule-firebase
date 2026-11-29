@@ -11,6 +11,8 @@ export interface Section {
   crn: number;
   department: string;
   courseID: number;
+  // Raw course-number token, including a writing suffix such as "2441W".
+  courseCode: string;
   section: string;
   name: string;
   credit: string;
@@ -20,12 +22,26 @@ export interface Section {
   endDate: string;
 }
 
+const SECTION_STATUSES = new Set(["OPEN", "CLOSED", "WAITLIST"]);
+
 const SCHEDULE_URL = "https://my.gwu.edu/mod/pws/print.cfm";
 
+function splitSubject(input: string): [string, string] {
+  const [dept = "", code = ""] = input.trim().split(/\s+/);
+  return [dept, code];
+}
+
 // "CSCI 1010" -> ["CSCI", 1010]
+// The numeric id drops a trailing writing suffix; courseCode keeps it.
 export function normalizeSubject(input: string): [string, number] {
-  const [dept = "", id = ""] = input.trim().split(/\s+/);
-  return [dept, Number.parseInt(id, 10) || 0];
+  const [dept, code] = splitSubject(input);
+  return [dept, Number.parseInt(code, 10) || 0];
+}
+
+export function sectionDocumentId(
+  section: Pick<Section, "department" | "courseCode" | "section">,
+): string {
+  return `${section.department}-${section.courseCode}-${section.section}`;
 }
 
 // "8/24-12/14" -> ["8/24", "12/14"]
@@ -82,7 +98,7 @@ export function parseDayTimes(
 }
 
 function cellText(
-  cells: NodeListOf<HTMLTableCellElement>,
+  cells: ArrayLike<{ textContent: string | null }>,
   idx: number,
 ): string {
   return cells[idx]?.textContent ?? "";
@@ -102,16 +118,15 @@ export async function scrapeSections(
   const dom = new JSDOM(text);
 
   const courses: Section[] = [];
-  const courseNodes = dom.window.document.querySelectorAll("table");
+  const seenCrns = new Set<number>();
+  // Labs and cross-lists are later rows in the same table. A cross-list also
+  // reprints the parent CRN, so keep the first copy of each CRN only.
+  const rows = dom.window.document.querySelectorAll("tr");
 
-  for (const courseNode of courseNodes) {
-    const rows = courseNode.querySelectorAll("tr");
-    const mainRow = rows[0];
-    if (!mainRow) continue;
-
-    const cells = mainRow.querySelectorAll("td");
-    const status = cellText(cells, 0);
-    if (status !== "OPEN" && status !== "CLOSED") continue;
+  for (const row of rows) {
+    const cells = row.cells;
+    const status = cellText(cells, 0).trim();
+    if (!SECTION_STATUSES.has(status)) continue;
 
     const crnText = cells[1]?.textContent;
     if (crnText == null) {
@@ -133,21 +148,25 @@ export async function scrapeSections(
 
     const locationRaw = cellText(cells, 7);
     const dayTimeRaw = cellText(cells, 8);
-    const [department, courseID] = normalizeSubject(subject);
-    if (courseID === 0 || Number.isNaN(crn)) {
+    const [department, courseCode] = splitSubject(subject);
+    const courseID = Number.parseInt(courseCode, 10) || 0;
+    if (courseID === 0 || courseCode === "" || Number.isNaN(crn)) {
       console.warn(
         `Skipping section with unparseable subject/crn: subject=${JSON.stringify(subject)} crn=${crnText}`,
       );
       continue;
     }
+    if (seenCrns.has(crn)) continue;
     const schedule = parseDayTimes(dayTimeRaw, locationRaw);
 
     const [startDate, endDate] = parseFromTo(cellText(cells, 9));
 
+    seenCrns.add(crn);
     courses.push({
       crn,
       department,
       courseID,
+      courseCode,
       section,
       name,
       credit,
