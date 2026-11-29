@@ -110,7 +110,10 @@ export async function scrapeSections(
   subjId = "CSCI",
 ): Promise<Section[]> {
   const url = `${SCHEDULE_URL}?campId=${campId}&termId=${termId}&subjId=${subjId}`;
-  const response = await fetch(url);
+  // A hung response would otherwise hold the worker until the function timeout.
+  const response = await fetch(url, {
+    signal: AbortSignal.timeout(30_000),
+  });
   if (!response.ok) {
     throw new Error(`Failed to fetch ${url}: ${response.status}`);
   }
