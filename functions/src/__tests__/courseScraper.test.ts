@@ -7,7 +7,7 @@ import {
   parseFromTo,
   scrapeSections,
   sectionDocumentId,
-} from "../courseScraper";
+} from "../courseScraper.js";
 
 const fixture = (name: string) =>
   readFileSync(join(__dirname, "fixtures", name), "utf-8");
