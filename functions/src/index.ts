@@ -1,7 +1,7 @@
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { onSchedule } from "firebase-functions/v2/scheduler";
-import { scrapeSections } from "./courseScraper.js";
+import { scrapeSections, sectionDocumentId } from "./courseScraper.js";
 
 initializeApp();
 
@@ -57,9 +57,7 @@ export const scrapeEndpoints = onSchedule(
             )) {
               const ref = termRef
                 .collection("sections")
-                .doc(
-                  `${section.department}-${section.courseID}-${section.section}`,
-                );
+                .doc(sectionDocumentId(section));
               batch.set(ref, section);
             }
             await batch.commit();

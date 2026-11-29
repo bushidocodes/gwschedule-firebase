@@ -6,6 +6,7 @@ import {
   parseDayTimes,
   parseFromTo,
   scrapeSections,
+  sectionDocumentId,
 } from "../courseScraper";
 
 const fixture = (name: string) =>
@@ -26,6 +27,25 @@ describe("normalizeSubject", () => {
 
   it("trims whitespace", () => {
     expect(normalizeSubject("  EMSE 4197 ")).toEqual(["EMSE", 4197]);
+  });
+});
+
+describe("sectionDocumentId", () => {
+  it("keeps a writing course distinct from the same numbered course", () => {
+    expect(
+      sectionDocumentId({
+        department: "CSCI",
+        courseCode: "2541W",
+        section: "10",
+      }),
+    ).toBe("CSCI-2541W-10");
+    expect(
+      sectionDocumentId({
+        department: "CSCI",
+        courseCode: "2541",
+        section: "10",
+      }),
+    ).toBe("CSCI-2541-10");
   });
 });
 
@@ -130,9 +150,64 @@ describe("scrapeSections (against saved GW fixture)", () => {
     fetchSpy.mockReset();
   });
 
-  it("parses the saved page into 132 sections", async () => {
+  it("keeps every open, closed, and waitlisted CRN once", async () => {
     const sections = await scrapeSections("1", "202101", "CSCI");
-    expect(sections).toHaveLength(132);
+    const crns = sections.map((section) => section.crn);
+
+    // Unique OPEN/CLOSED/WAITLIST CRNs in the fixture. Later rows are labs
+    // and cross-lists; some CRNs are printed again under the other course.
+    expect(sections).toHaveLength(171);
+    expect(new Set(crns).size).toBe(crns.length);
+    expect(crns).toContain(17195);
+    expect(crns).toContain(18477);
+    expect(crns).toContain(18565);
+    expect(crns).toContain(15931);
+    expect(crns).not.toContain(18475);
+  });
+
+  it("keeps the writing suffix on the course code", async () => {
+    const sections = await scrapeSections("1", "202101", "CSCI");
+    const writing = sections.find((section) => section.crn === 17191);
+    expect(writing).toMatchObject({
+      department: "CSCI",
+      courseID: 2441,
+      courseCode: "2441W",
+      section: "10",
+    });
+    if (!writing) throw new Error("missing CRN 17191");
+    expect(sectionDocumentId(writing)).toBe("CSCI-2441W-10");
+
+    const plain = sections.find((section) => section.crn === 12906);
+    if (!plain) throw new Error("missing CRN 12906");
+    expect(plain.courseCode).toBe("1011");
+    expect(sectionDocumentId(plain)).toBe("CSCI-1011-10");
+  });
+
+  it("parses a br-joined meeting and keeps 2541W", async () => {
+    const sections = await scrapeSections("1", "202101", "CSCI");
+    const writing = sections.find((section) => section.crn === 14844);
+    if (!writing) throw new Error("missing CRN 14844");
+    expect(writing).toMatchObject({
+      department: "CSCI",
+      courseID: 2541,
+      courseCode: "2541W",
+      section: "10",
+      schedule: [
+        {
+          location: "REMOTE INSTR",
+          day: "M",
+          startTime: "12:45PM",
+          endTime: "02:00PM",
+        },
+        {
+          location: "REMOTE INSTR",
+          day: "W",
+          startTime: "12:45PM",
+          endTime: "02:00PM",
+        },
+      ],
+    });
+    expect(sectionDocumentId(writing)).toBe("CSCI-2541W-10");
   });
 
   it("calls the GW print endpoint with the supplied params", async () => {
@@ -149,6 +224,7 @@ describe("scrapeSections (against saved GW fixture)", () => {
     expect(first).toMatchObject({
       department: "CSCI",
       courseID: expect.any(Number),
+      courseCode: expect.any(String),
       section: expect.any(String),
       name: expect.any(String),
       credit: expect.any(String),
